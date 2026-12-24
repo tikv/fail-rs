@@ -207,6 +207,47 @@ fn test_condition() {
 }
 
 #[test]
+fn test_condition_without_return() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let callback_calls = calls.clone();
+    fail::cfg_callback("condition_without_return", move || {
+        callback_calls.fetch_add(1, Ordering::SeqCst);
+    })
+    .unwrap();
+
+    let run = |_enabled| fail_point!("condition_without_return", if: _enabled);
+    run(false);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    run(true);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        usize::from(cfg!(feature = "failpoints"))
+    );
+    fail::remove("condition_without_return");
+}
+
+#[test]
+fn test_condition_without_return_evaluation() {
+    let evaluations = AtomicUsize::new(0);
+    fail_point!("condition_evaluation", if: {
+        evaluations.fetch_add(1, Ordering::SeqCst);
+        false
+    });
+    assert_eq!(
+        evaluations.load(Ordering::SeqCst),
+        usize::from(cfg!(feature = "failpoints"))
+    );
+}
+
+#[test]
+#[cfg(feature = "failpoints")]
+#[should_panic(expected = "Return is not supported for the fail point")]
+fn test_condition_without_return_rejects_return() {
+    fail::cfg("condition_no_return", "return").unwrap();
+    fail_point!("condition_no_return", if: true);
+}
+
+#[test]
 fn test_list() {
     assert!(!fail::list().contains(&("list".to_string(), "off".to_string())));
     fail::cfg("list", "off").unwrap();
