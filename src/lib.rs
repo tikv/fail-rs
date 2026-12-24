@@ -760,12 +760,12 @@ fn set(
 
 /// Define a fail point (requires `failpoints` feature).
 ///
-/// The `fail_point!` macro has three forms, and they all take a name as the
+/// The `fail_point!` macro has several forms, and they all take a name as the
 /// first argument. The simplest form takes only a name and is suitable for
 /// executing most fail point behavior, including panicking, but not for early
 /// return or conditional execution based on a local flag.
 ///
-/// The three forms of fail points look as follows.
+/// The forms of fail points look as follows.
 ///
 /// 1. A basic fail point:
 ///
@@ -807,9 +807,12 @@ fn set(
 /// }
 /// ```
 ///
-/// In this final form, the second argument is a local boolean expression that
+/// In this form, the second argument is a local boolean expression that
 /// must evaluate to `true` before the fail point is evaluated. The third
 /// argument is again an early-return closure.
+/// To use conditional execution without an early-return closure, use
+/// `fail_point!("fail-point-3", if: enable)` instead. Like the basic form,
+/// this form does not support returning from the enclosing function.
 ///
 /// The three macro arguments (or "designators") are called `$name`, `$cond`,
 /// and `$e`. `$name` must be `&str`, `$cond` must be a boolean expression,
@@ -827,6 +830,11 @@ macro_rules! fail_point {
             panic!("Return is not supported for the fail point \"{}\"", $name);
         });
     }};
+    ($name:expr, if: $cond:expr) => {{
+        if $cond {
+            $crate::fail_point!($name);
+        }
+    }};
     ($name:expr, $e:expr) => {{
         if let Some(res) = $crate::eval($name, $e) {
             return res;
@@ -843,6 +851,7 @@ macro_rules! fail_point {
 #[macro_export]
 #[cfg(not(feature = "failpoints"))]
 macro_rules! fail_point {
+    ($name:expr, if: $cond:expr) => {{}};
     ($name:expr, $e:expr) => {{}};
     ($name:expr) => {{}};
     ($name:expr, $cond:expr, $e:expr) => {{}};
